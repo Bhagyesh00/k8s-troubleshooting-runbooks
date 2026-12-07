@@ -1,0 +1,28 @@
+# Lab 1: the memory limit is lower than what the process allocates.
+# The kernel kills the process, so the pod ends in OOMKilled and then CrashLoopBackOff.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom-demo
+  namespace: lab
+  labels:
+    app: oom-demo
+spec:
+  containers:
+    - name: allocator
+      image: python:3.13-alpine
+      command: ["python", "-c"]
+      args:
+        - |
+          import time
+          print("allocating 300 MB", flush=True)
+          data = bytearray(300 * 1024 * 1024)
+          for i in range(0, len(data), 4096):
+              data[i] = 1
+          print("done", flush=True)
+          time.sleep(3600)
+      resources:
+        requests:
+          memory: "50Mi"
+        limits:
+          memory: "100Mi"   # the process wants about 300 MB, so it is killed: OOMKilled
