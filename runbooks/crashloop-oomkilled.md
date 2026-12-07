@@ -66,7 +66,7 @@ Watch for a few minutes. A restart count that stays the same is the proof.
 - Load test before release, so the limit is based on the peak.
 
 ## Example output (from the lab)
-Lab file: `lab/01-oomkilled.yaml` (a Python process allocates about 300 MB, the limit is 100Mi). Trimmed output from a local kind run (Kubernetes 1.3x, kind single node).
+Lab file: `lab/01-oomkilled.yaml` (a Python process allocates about 300 MB, the limit is 100Mi). Trimmed output from a local kind run (kind single node, Kubernetes v1.36.1).
 
 ```text
 $ kubectl apply -f lab/01-oomkilled.yaml
