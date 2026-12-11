@@ -2,7 +2,7 @@
 # Show the days left on TLS certificates.
 #  - Hosts: read with openssl s_client (host or host:port, port 443 by default).
 #  - Secrets: with -n NAMESPACE, every kubernetes.io/tls Secret in that namespace.
-# Exit code: 0 all fine, 1 at least one certificate is under the threshold or cannot be read, 2 bad usage.
+# Exit code: 0 all fine, 1 at least one certificate is expired, under the threshold or cannot be read, 2 bad usage.
 # Needs: openssl, GNU date (Linux, WSL, Git Bash), and kubectl for -n.
 set -euo pipefail
 
@@ -56,6 +56,11 @@ report() {
     return
   fi
   now_epoch=$(date +%s)
+  if [ "$end_epoch" -le "$now_epoch" ]; then
+    echo "EXPIRED $name: expired on $end_date"
+    status=1
+    return
+  fi
   days_left=$(( (end_epoch - now_epoch) / 86400 ))
   if [ "$days_left" -lt 2 ]; then
     note=" [about $(( (end_epoch - now_epoch) / 3600 )) hours]"
@@ -98,7 +103,7 @@ if [ -n "$namespace" ]; then
     end_date=$(kubectl get secret "$name" -n "$namespace" -o jsonpath='{.data.tls\.crt}' \
       | base64 -d | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2) || true
     if [ -z "$end_date" ]; then
-      echo "ERROR  secret/$name: could not read tls.crt"
+      echo "ERROR  secret/$namespace/$name: could not read tls.crt"
       status=1
       continue
     fi

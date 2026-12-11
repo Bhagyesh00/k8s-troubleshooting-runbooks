@@ -3,7 +3,7 @@
   First look at a namespace: pods that are not Running or not Ready, restarts,
   the last state reason of each container, and the most recent Warning events.
 .DESCRIPTION
-  Read only. Same output as pod-triage.sh. Works in Windows PowerShell 5.1 and PowerShell 7.
+  Read only. Same output as pod-triage.sh. Tested in Windows PowerShell 5.1.
   Exit code is 0 when the look worked (even if pods have problems), 1 if kubectl fails.
   Needs: kubectl in PATH.
 .PARAMETER Namespace
@@ -97,6 +97,9 @@ try {
     }
   }
   Write-Output "pods in namespace: $($pods.Count)"
+  if ($pods.Count -eq 0) {
+    [Console]::Error.WriteLine('note: no pods found. Check the namespace name with: kubectl get namespaces')
+  }
   Write-Output ''
   Write-Output "== Recent Warning events (last $Events)"
 
@@ -109,7 +112,7 @@ try {
     foreach ($e in $recent) {
       $msg = [string]$e.message
       if ($msg.Length -gt 110) { $msg = $msg.Substring(0, 107) + '...' }
-      # ConvertFrom-Json in 5.1 turns timestamps into DateTime objects, so read the text again in UTC.
+      # ConvertFrom-Json in PowerShell 7 turns timestamps into DateTime objects (5.1 keeps the text), so print them in UTC.
       $ts = [string]$e.lastTimestamp
       if ($e.lastTimestamp -is [datetime]) {
         $ts = $e.lastTimestamp.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")

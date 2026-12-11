@@ -71,6 +71,9 @@ printf '%s\n' "$pods" | awk -F'\t' '
     for (i = 1; i <= rows; i++) printf fmt, name[i], phase[i], rdy[i], rs[i], wait[i], last[i]
   }'
 echo "pods in namespace: $total"
+if [ "$total" -eq 0 ]; then
+  echo "note: no pods found. Check the namespace name with: kubectl get namespaces" >&2
+fi
 echo
 echo "== Recent Warning events (last $events)"
 ev=$(kubectl get events -n "$ns" --field-selector type=Warning --sort-by=.lastTimestamp \

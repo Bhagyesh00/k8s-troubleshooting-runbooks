@@ -12,7 +12,7 @@ set -euo pipefail
 
 usage() {
   cat <<USAGE
-Usage: $(basename "$0") [-n TOP] [-h]
+Usage: disk-report.sh [-n TOP] [-h]
 
 Options:
   -n TOP   how many entries to show in each "biggest" list (default: 10)
