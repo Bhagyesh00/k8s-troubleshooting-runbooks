@@ -2,10 +2,10 @@
 
 ## Symptoms
 - `kubectl describe node` shows the condition `DiskPressure=True`, and the node has the taint `node.kubernetes.io/disk-pressure:NoSchedule`. New pods are not scheduled on it.
-- Pods are `Evicted` with the message "The node was low on resource: ephemeral-storage" (or "imagefs", "nodefs").
+- Pods are `Evicted` with the message "The node was low on resource: ephemeral-storage" (or "inodes").
 - Image pulls fail (`no space left on device`), pods stay in `ContainerCreating` or `ImagePullBackOff`.
 - The node itself shows `No space left on device` in logs or in SSH sessions. Databases or the container runtime stop.
-- Alert examples: "NodeFilesystemSpaceFillingUp", "KubeNodeDiskPressure".
+- Alert examples: "NodeFilesystemSpaceFillingUp" (node-exporter), "KubeNodePressure" and "KubeNodeEviction" (kubernetes-mixin).
 
 ## Checks (run in this order)
 ```bash
@@ -43,7 +43,7 @@ Where space usually goes:
 - The disk report tells which of the five areas above is the cause.
 
 ### How the kubelet decides
-- Hard eviction thresholds. Defaults on a normal (non-kind) kubelet: `nodefs.available<10%`, `imagefs.available<15%`, `nodefs.inodesFree<5%`, `memory.available<100Mi`. When a signal crosses its threshold, the node gets the pressure condition and the kubelet evicts pods at once.
+- Hard eviction thresholds. Defaults on a normal (non-kind) Linux kubelet: `memory.available<100Mi`, `nodefs.available<10%`, `nodefs.inodesFree<5%`, `imagefs.available<15%`, `imagefs.inodesFree<5%`. When a signal crosses its threshold, the node gets the pressure condition. The kubelet first deletes unused images and dead containers, then evicts pods.
 - `nodefs` is the file system for the kubelet root, `/var/lib/kubelet` (volumes, logs). `imagefs` is the optional separate file system that the container runtime uses for images and writable layers. If there is no separate imagefs, both are the same disk.
 - Image garbage collection runs before eviction. When disk use is above `imageGCHighThresholdPercent` (default 85), the kubelet deletes unused images, oldest first, until the use is below `imageGCLowThresholdPercent` (default 80). An image is only removed if it is older than `imageMinimumGCAge` (default 2 minutes) and no container uses it.
 - Dead containers are also cleaned up. Pod logs are rotated by the kubelet at `containerLogMaxSize` (default 10Mi) and `containerLogMaxFiles` (default 5).
@@ -147,7 +147,7 @@ Archived and active journals take up 8M in the file system.
      0.1 MiB  /var/log/pods/kube-system_kube-apiserver-lab-control-plane_<id>/kube-apiserver/0.log
 ```
 
-In this report the space is in `/var/lib/containerd` (images and snapshots). On a node with DiskPressure, the same list points to the real consumer. The pod triage script helps to list what was evicted:
+In this report the space is in `/var/lib/containerd` (images and snapshots). On a node with DiskPressure, the same list points to the real consumer. The pod triage script lists Failed pods and the recent `Evicted` warning events:
 
 ```bash
 ./scripts/pod-triage.sh <namespace>

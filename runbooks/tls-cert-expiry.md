@@ -90,6 +90,7 @@ ERROR  localhost:1: could not read the certificate
 Serving the Secret through the ingress (Traefik port-forwarded on local port 28081) and replacing it:
 
 ```text
+$ kubectl port-forward -n traefik svc/traefik 28081:443 &
 $ kubectl patch ingress web -n lab --type=merge \
     -p '{"spec":{"tls":[{"hosts":["web.localtest.me"],"secretName":"web-tls"}]}}'
 $ echo | openssl s_client -connect 127.0.0.1:28081 -servername web.localtest.me 2>/dev/null \
@@ -104,6 +105,8 @@ secret/web-tls configured
 $ echo | openssl s_client -connect 127.0.0.1:28081 -servername web.localtest.me 2>/dev/null | openssl x509 -noout -enddate
 notAfter=Mar  7 05:47:27 2027 GMT
 ```
+
+The first `kubectl apply` on a Secret made with `kubectl create` also prints a warning about the missing last-applied-configuration annotation. It is harmless.
 
 SNI note: the script sends the host name from its argument as SNI. For `localhost:28081` the name is `localhost`, which no Ingress rule matches, so Traefik served its built-in default certificate (364 days) and not the `web-tls` certificate:
 

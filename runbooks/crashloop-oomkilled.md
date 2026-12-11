@@ -43,7 +43,11 @@ Reading the result:
    kubectl set resources deployment/<name> -n <namespace> \
      --requests=memory=256Mi --limits=memory=512Mi
    ```
-   A bare Pod cannot be edited (the memory fields are immutable), so delete it and apply the corrected manifest.
+   A bare Pod does not take a new limit from `kubectl apply` or `kubectl edit`. In the lab, delete it and apply the corrected manifest. Since Kubernetes 1.35 you can also raise the limit in place with the resize subresource:
+   ```bash
+   kubectl patch pod <pod> -n <namespace> --subresource resize \
+     --patch '{"spec":{"containers":[{"name":"<container>","resources":{"limits":{"memory":"400Mi"}}}]}}'
+   ```
 3. Keep the request at a realistic typical value and the limit with headroom above the peak. For Java and similar runtimes, also set the heap (for example `-Xmx`) lower than the container limit.
 4. Roll back if it gets worse:
    ```bash
@@ -108,7 +112,7 @@ Events:
   Warning  BackOff  44s (x3 over 84s)  kubelet  Back-off restarting failed container allocator in pod oom-demo_lab(...)
 ```
 
-Note on logs: in this run `kubectl logs --previous` answered `unable to retrieve container logs for containerd://...` because the container lived for under a second. The describe output is the reliable source for an OOM kill.
+Note on logs: in this run `kubectl logs --previous` answered `unable to retrieve container logs for containerd://...`. Try again while the Pod is in `CrashLoopBackOff`, or use `kubectl logs` without `--previous`. The describe output is the reliable source for an OOM kill.
 
 `kubectl top` needs metrics-server, which kind does not install:
 
@@ -117,7 +121,7 @@ $ kubectl top pod -n lab
 error: Metrics API not available
 ```
 
-Fix applied in the lab (limit raised to 400Mi, pod recreated because a Pod's limits cannot be edited):
+Fix applied in the lab (limit raised to 400Mi, pod recreated from the corrected file):
 
 ```text
 $ kubectl delete pod oom-demo -n lab
@@ -131,7 +135,7 @@ allocating 300 MB
 done
 ```
 
-Trying to change the limit on the running Pod instead is rejected by the API server:
+Applying a changed limit to the running Pod (a normal update, not the resize subresource) is rejected by the API server:
 
 ```text
 The Pod "oom-demo" is invalid: spec: Forbidden: pod updates may not change fields other than `spec.containers[*].image`, ...

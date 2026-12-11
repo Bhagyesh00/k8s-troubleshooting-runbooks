@@ -35,7 +35,7 @@ kubectl get svc <service> -n <namespace> -o jsonpath='{.spec.ports[*]}{"\n"}'
 kubectl get pod <pod> -n <namespace> -o jsonpath='{.spec.containers[*].ports}{"\n"}'
 
 # 5. Test the pod directly and then the Service, from inside the cluster
-kubectl run curl-test -n <namespace> --restart=Never --image=curlimages/curl --command -- sleep 120
+kubectl run curl-test -n <namespace> --restart=Never --image=curlimages/curl:8.23.0 --command -- sleep 120
 kubectl exec -n <namespace> curl-test -- curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://<pod-ip>:<container-port>/
 kubectl exec -n <namespace> curl-test -- curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://<service>.<namespace>.svc.cluster.local/
 kubectl delete pod curl-test -n <namespace> --now
@@ -93,7 +93,7 @@ The lab uses Traefik, installed with Helm on a kind cluster. The Service stays `
 ```bash
 helm repo add traefik https://traefik.github.io/charts
 helm repo update
-helm install traefik traefik/traefik --namespace traefik --create-namespace \
+helm install traefik traefik/traefik --version 43.2.0 --namespace traefik --create-namespace \
   --set service.spec.type=ClusterIP --wait
 
 kubectl create namespace lab
@@ -164,12 +164,14 @@ curl: (7) Failed to connect to web.lab.svc.cluster.local:80 after 2 ms: Could no
 
 Fix and result:
 ```text
-$ kubectl patch svc web -n lab --type=json -p '[{"op":"replace","path":"/spec/targetPort..."}]'
+$ kubectl patch svc web -n lab --type=json -p '[{"op":"replace","path":"/spec/ports/0/targetPort","value":"http"}]'
 service/web patched
-(first request right after the patch: 502)
+(for about a second after the patch, requests still got 502)
 attempt 1: 200
 attempt 2: 200
 attempt 3: 200
 ```
 
 Why 503 in lab 2 and 502 in lab 3: with no ready endpoint the controller has no backend at all, so it answers 503 itself. With a ready endpoint it does open a connection, the connection is refused, and the controller reports a bad gateway.
+
+Traefik answers 503 in lab 2 because its Helm chart turns on `allowEmptyServices` for the Ingress provider. Without it, Traefik drops a route that has no endpoints and answers 404.
