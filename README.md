@@ -99,4 +99,6 @@ Not tested: a GitHub Actions run, a real DiskPressure eviction (see the note abo
 
 ## What I learned
 
-<!-- Owner: write 3 short points in your own words before you push. -->
+- Traefik answers 503 when a Service has no ready endpoint, and 502 when endpoints exist but nothing listens on the `targetPort`. The 503 comes from the chart's `allowEmptyServices` setting; without it the answer is 404.
+- Since Kubernetes 1.35 a Pod's memory limit can be raised in place with the `resize` subresource. A normal update of the limit is still rejected.
+- Integer division can hide an expired certificate: one that expired an hour ago showed as "0 days left". The script now checks the end time against the current time first.
